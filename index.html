@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>WILD FOREST — Open World</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#09130f;color:#fff;font-family:system-ui,Arial}#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 5px #000}
+#brand{position:absolute;top:12px;left:14px;font-weight:900;letter-spacing:2px;font-size:17px;color:#d7ffb0}
+#stats{position:absolute;top:42px;left:14px;font-size:12px;line-height:1.6}
+#mission{position:absolute;top:12px;right:12px;max-width:48%;text-align:right;font-size:12px;background:#07130dcc;padding:9px 12px;border:1px solid #ffffff35;border-radius:12px}
+#hint{position:absolute;bottom:145px;left:50%;transform:translateX(-50%);font-size:12px;background:#06110dcc;padding:8px 12px;border-radius:20px;white-space:nowrap}
+#controls{position:fixed;inset:0;pointer-events:none}
+.pad{position:absolute;bottom:18px;display:flex;gap:10px;pointer-events:auto;align-items:end}
+#left{left:16px}#right{right:16px;flex-direction:column;align-items:stretch}
+.ctrl{width:62px;height:62px;border-radius:18px;border:1px solid #ffffff65;background:#10251dcc;color:white;font-size:20px;font-weight:800;touch-action:none;box-shadow:0 5px 16px #0008}
+.ctrl.small{width:56px;height:48px;font-size:12px;border-radius:14px}
+#right .row{display:flex;gap:8px;justify-content:flex-end}
+#menu{position:fixed;inset:0;background:linear-gradient(135deg,#07140eeF,#10251add);display:grid;place-items:center;z-index:5}
+.panel{width:min(90vw,420px);padding:26px;border:1px solid #c7ff9c66;border-radius:22px;background:#0b1b15ee;box-shadow:0 20px 80px #0009}
+h1{margin:0;color:#d7ffb0;letter-spacing:3px;font-size:28px}p{color:#c6d8cb;font-size:13px;line-height:1.55}
+input{width:100%;padding:13px;border-radius:12px;border:1px solid #ffffff44;background:#06110d;color:#fff;font-size:16px;margin:8px 0 14px}
+#start{width:100%;padding:14px;border:0;border-radius:12px;background:#b9ef80;color:#10200e;font-weight:900;font-size:15px}
+#toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);padding:10px 16px;border-radius:14px;background:#0b1b15ee;border:1px solid #c7ff9c77;font-size:13px;display:none;z-index:4}
+@media(min-width:800px){.ctrl{opacity:.8}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud"><div id="brand">WILD FOREST</div><div id="stats">Explorer: <b id="playerName">ROVER</b><br>Credits: <b id="credits">0</b> · Mode: <b id="mode">WALK</b></div><div id="mission">MISSION 01<br>Explore the valley and find the green beacon.</div><div id="hint">Left stick: move · Right: camera · DRIVE: enter / exit vehicle</div></div>
+<div id="controls">
+ <div id="left" class="pad"><button class="ctrl" data-key="left">◀</button><button class="ctrl" data-key="forward">▲</button><button class="ctrl" data-key="right">▶</button></div>
+ <div id="right" class="pad"><div class="row"><button class="ctrl small" id="drive">DRIVE</button><button class="ctrl small" id="action">ACTION</button></div><div class="row"><button class="ctrl" data-key="back">▼</button><button class="ctrl" data-key="gas">＋</button><button class="ctrl" data-key="brake">■</button></div></div>
+</div>
+<div id="toast"></div>
+<div id="menu"><div class="panel"><h1>WILD FOREST</h1><p>OPEN WORLD · FIRST PLAYABLE PROTOTYPE<br>Explore a fictional island with a village, city edge, forest trails, wildlife and a drivable 4x4. This is an early gameplay prototype; visuals and systems will expand in later builds.</p><label for="name">Choose your character name</label><input id="name" maxlength="16" placeholder="Enter name" value="ROVER"><button id="start">ENTER THE WORLD</button><p>Mobile touch controls supported. Best played in landscape.</p></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const host=document.querySelector('#game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91c7dc);scene.fog=new THREE.Fog(0x91c7dc,75,260);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9f2ff,0x425c37,2));
+const sun=new THREE.DirectionalLight(0xfff0cf,2.2);sun.position.set(-50,90,35);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(420,420),mat(0x5c8a48));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+function box(w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+function tree(x,z,s=1){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22*s,.34*s,2.4*s,7),mat(0x65442b));trunk.position.set(x,1.2*s,z);trunk.castShadow=true;scene.add(trunk);const crown=new THREE.Mesh(new THREE.ConeGeometry(1.5*s,4*s,8),mat([0x1f633b,0x2c7541,0x397c43][Math.floor(Math.random()*3)]));crown.position.set(x,3.7*s,z);crown.castShadow=true;scene.add(crown)}
+function house(x,z,color=0xd8b78b){box(8,5,7,mat(color),x,2.5,z);const roof=box(9,.7,8,mat(0x713f32),x,5.2,z);roof.rotation.z=.05;box(1.5,2.4,.15,mat(0x553a2a),x,1.2,z-3.58)}
+// road ribbons
+function road(x,z,w,l,rot=0){const r=new THREE.Mesh(new THREE.PlaneGeometry(w,l),mat(0x343b3c));r.rotation.x=-Math.PI/2;r.rotation.z=rot;r.position.set(x,.025,z);scene.add(r);for(let i=-l/2+4;i<l/2;i+=9){const line=new THREE.Mesh(new THREE.PlaneGeometry(.22,4),mat(0xe8d99b));line.rotation.x=-Math.PI/2;line.rotation.z=rot;line.position.set(x+Math.sin(rot)*i,.04,z+Math.cos(rot)*i);scene.add(line)}}
+road(0,0,9,170);road(65,-32,8,100,Math.PI/2);road(-62,34,7,100,Math.PI/2);
+for(let i=0;i<95;i++){let x=(Math.random()-.5)*360,z=(Math.random()-.5)*360;if(Math.abs(x)<17&&Math.abs(z)<100)continue;tree(x,z,.7+Math.random()*.7)}
+// village + distant town blocks
+for(let i=0;i<8;i++)house(-30+(i%4)*12, -45+Math.floor(i/4)*15,[0xd9bd91,0xb6c99b,0xc7a27f][i%3]);
+for(let i=0;i<12;i++){let x=48+(i%4)*11,z=-65+Math.floor(i/4)*16;box(8,8+(i%3)*5,8,mat(0x82979a),x,4+(i%3)*2.5,z)}
+// river and lake
+const water=new THREE.Mesh(new THREE.PlaneGeometry(34,230),new THREE.MeshStandardMaterial({color:0x258db1,roughness:.25,metalness:.15,transparent:true,opacity:.88}));water.rotation.x=-Math.PI/2;water.position.set(112,.08,5);scene.add(water);
+for(let i=0;i<7;i++){const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(3+Math.random()*3),mat(0x777d70));rock.position.set(-115+Math.random()*35,2,-110+Math.random()*210);scene.add(rock)}
+// character
+const player=new THREE.Group();scene.add(player);const body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.9,4,8),mat(0x315c91));body.position.y=1.15;body.castShadow=true;player.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),mat(0xd9a77f));head.position.y=2;player.add(head);player.position.set(0,0,22);
+const car=new THREE.Group();scene.add(car);const chassis=new THREE.Mesh(new THREE.BoxGeometry(2.5,.8,4.5),mat(0x477b50));chassis.position.y=.9;car.add(chassis);const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.9,.9,2),mat(0x9cc6c8,.3));cabin.position.set(0,1.65,-.25);car.add(cabin);for(const x of [-1.28,1.28])for(const z of [-1.45,1.45]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.28,14),mat(0x171a1b));wheel.rotation.z=Math.PI/2;wheel.position.set(x,.5,z);car.add(wheel)}car.position.set(7,0,18);car.rotation.y=Math.PI;
+const animals=[];function animal(x,z,color){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(.75,.65,1.25),mat(color));b.position.y=.65;g.add(b);const h=new THREE.Mesh(new THREE.SphereGeometry(.28,10,8),mat(color));h.position.set(0,1.05,-.68);g.add(h);for(const xx of [-.22,.22])for(const zz of [-.38,.38]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.07,.08,.55,6),mat(color));leg.position.set(xx,.28,zz);g.add(leg)}g.position.set(x,0,z);scene.add(g);animals.push({g,origin:new THREE.Vector3(x,0,z),phase:Math.random()*6})}
+animal(-35,5,0x9a754e);animal(-43,-10,0x8d8b78);animal(28,35,0x9a754e);animal(-78,55,0x9a754e);
+// beacon
+const beacon=new THREE.Mesh(new THREE.TorusGeometry(2,.18,8,24),new THREE.MeshBasicMaterial({color:0xc9ff6b}));beacon.rotation.x=Math.PI/2;beacon.position.set(-42,.25,-25);scene.add(beacon);
+let started=false,driving=false,credits=0,heading=0,speed=0,toastTimer=0;const keys={};let pointerX=null;
+function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display='none',2300)}
+document.querySelector('#start').onclick=()=>{document.querySelector('#playerName').textContent=(document.querySelector('#name').value.trim()||'ROVER').toUpperCase();document.querySelector('#menu').style.display='none';started=true;toast('Welcome! Find the glowing beacon.');};
+document.querySelector('#drive').onclick=()=>{if(!started)return;const p=driving?car.position:player.position;if(p.distanceTo(car.position)<5||driving){driving=!driving;player.visible=!driving;toast(driving?'Vehicle entered':'Vehicle exited');document.querySelector('#mode').textContent=driving?'DRIVE':'WALK'}else toast('Move closer to the 4x4 first.')};
+document.querySelector('#action').onclick=()=>{if(!started)return;const p=driving?car.position:player.position;if(p.distanceTo(beacon.position)<6){credits+=100;document.querySelector('#credits').textContent=credits;beacon.position.set(55,.25,55);document.querySelector('#mission').innerHTML='MISSION 02<br>Visit the riverside lookout.';toast('Mission complete! +100 credits')}else toast('Explore the island and look for the green beacon.')};
+document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;if(started){const target=driving?car:player;let turn=(keys.left?1:0)-(keys.right?1:0);let forward=(keys.forward?1:0)-(keys.back?1:0);if(driving){speed+=(keys.gas?16:0)-(keys.brake?22:0)-speed*1.8;speed=Math.max(-7,Math.min(20,speed));car.rotation.y+=turn*dt*1.8*(.5+Math.abs(speed)/12);car.position.x+=Math.sin(car.rotation.y)*speed*dt;car.position.z+=Math.cos(car.rotation.y)*speed*dt}else{heading+=turn*dt*2.2;player.rotation.y=heading;player.position.x+=Math.sin(heading)*forward*dt*7;player.position.z+=Math.cos(heading)*forward*dt*7}
+animals.forEach(a=>{a.phase+=dt;a.g.position.x=a.origin.x+Math.sin(a.phase*.35)*2.5;a.g.position.z=a.origin.z+Math.cos(a.phase*.3)*2.5;a.g.rotation.y=Math.sin(a.phase*.35)*.5});
+const follow=driving?car:player;const behind=new THREE.Vector3(Math.sin(follow.rotation.y)*-10,6,Math.cos(follow.rotation.y)*-10);camera.position.lerp(new THREE.Vector3(follow.position.x+behind.x,follow.position.y+behind.y,follow.position.z+behind.z),.09);camera.lookAt(follow.position.x,follow.position.y+1.2,follow.position.z);
+}beacon.rotation.z+=.01;renderer.render(scene,camera)}
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
